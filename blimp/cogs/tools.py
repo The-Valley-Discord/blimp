@@ -23,6 +23,15 @@ from .alias import (
     MaybeAliasedTextChannel,
 )
 
+LOG_FIELD_LIMIT = 1024
+
+
+def clip_log_value(value: str, limit: int = LOG_FIELD_LIMIT) -> str:
+    """Shorten a log embed field value to Discord's character limit."""
+    if len(value) <= limit:
+        return value
+    return value[: limit - 1] + "…"
+
 
 class Tools(Blimp.Cog):
     "Semi-useful things, actually."
@@ -276,7 +285,7 @@ class Tools(Blimp.Cog):
                     description=f"{ctx.author} created a "
                     f"[BLIMP post in #{message.channel.name}]({message.jump_url}).",
                     color=ctx.Color.I_GUESS,
-                ).add_field(name="New", value=text),
+                ).add_field(name="New", value=clip_log_value(text)),
             )
         else:
             old = ctx.database.execute(
@@ -301,8 +310,8 @@ class Tools(Blimp.Cog):
                     f"[BLIMP post in #{where.channel.name}]({where.jump_url}).",
                     color=ctx.Color.I_GUESS,
                 )
-                .add_field(name="Old", value=old["text"])
-                .add_field(name="New", value=text),
+                .add_field(name="Old", value=clip_log_value(old["text"]))
+                .add_field(name="New", value=clip_log_value(text)),
             )
         try:
             await ctx.message.add_reaction("✅")
