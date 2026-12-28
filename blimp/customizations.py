@@ -334,8 +334,52 @@ class Blimp(commands.Bot):
         if not configuration:
             return
 
-        channel = self.objects.by_oid(configuration["channel_oid"])["tc"]
-        await self.Context.reply(self.get_channel(channel), *args, **kwargs)
+        channel_id = self.objects.by_oid(configuration["channel_oid"])["tc"]
+        channel = self.get_channel(channel_id)
+        embed = kwargs.pop("embed", None)
+        if embed is None:
+            await self.Context.reply(channel, *args, **kwargs)
+            return
+
+        for page in _log_pages(embed):
+            await self.Context.reply(channel, *args, embed=page, **kwargs)
+
+
+def _log_pages(embed: discord.Embed):
+    """Split long log fields without losing the post link or the Old/New labels."""
+    fields = embed.fields
+    if (
+        len(embed) <= 6000
+        and len(fields) <= 25
+        and all(len(field.value) <= 1024 for field in fields)
+    ):
+        yield embed
+        return
+
+    header = embed.to_dict()
+    header.pop("fields", None)
+    page = discord.Embed.from_dict(header)
+    # If even a fresh page cannot fit a field, send the header just once.
+    if any(
+        len(page) + len(field.name) + min(len(field.value), 1024) > 6000
+        for field in fields
+    ):
+        yield page
+        page = discord.Embed(color=embed.color)
+        header = page.to_dict()
+
+    for field in fields:
+        for start in range(0, len(field.value) or 1, 1024):
+            value = field.value[start : start + 1024]
+            # Discord counts the header and all field names and values per message.
+            if (
+                len(page.fields) == 25
+                or len(page) + len(field.name) + len(value) > 6000
+            ):
+                yield page
+                page = discord.Embed.from_dict(header)
+            page.add_field(name=field.name, value=value, inline=field.inline)
+    yield page
 
 
 async def cid_mid_to_message(ctx: Blimp.Context, tup: Tuple) -> discord.Message:
